@@ -103,6 +103,12 @@ let popup = null;
 let pickState = "from";
 map.on("click", e => {
   if (!DATA) return;
+  // On mobile, a tap on the map while the sheet is open should dismiss the sheet
+  // (the backdrop usually catches this, but guard here too).
+  if (isMobile() && document.body.classList.contains("sheet-open")){
+    setSheetOpen(false);
+    return;
+  }
   // clicking a stop marker shows its popup instead of picking
   const feats = map.queryRenderedFeatures(e.point, {layers: ["result-stops", "highlight-stops"]});
   if (!feats.length){ if (popup) popup.remove(); }
@@ -129,7 +135,7 @@ map.on("click", e => {
     if (legend) legend.innerHTML = `<b>🧭 مسیریابی…</b>`;
     document.querySelector('.tab[data-tab="route"]')?.click();
     doRoute();
-    if (innerWidth <= 860) document.body.classList.remove("sheet-open");
+    if (isMobile()) setSheetOpen(true);
   }
 });
 map.on("mouseenter", () => {});
@@ -140,9 +146,10 @@ for (const id of ["result-stops", "highlight-stops"])
 
 // basemap switcher
 let curBasemap = "snapp";
-const basemapBtn = document.createElement("div");
+const basemapBtn = document.createElement("button");
+basemapBtn.type = "button";
 basemapBtn.className = "basemap-switch";
-basemapBtn.style.cssText = "background:rgba(20,26,41,.92);border:1px solid #2a3550;border-radius:10px;padding:6px 10px;font:600 12px Vazirmatn,sans-serif;color:#eef2f9;cursor:pointer";
+basemapBtn.style.cssText = "background:rgba(20,26,41,.94);border:1px solid #2a3550;border-radius:10px;padding:9px 12px;font:700 12px Vazirmatn,sans-serif;color:#eef2f9;cursor:pointer;min-height:40px;box-shadow:0 6px 18px rgba(0,0,0,.2)";
 basemapBtn.textContent = "🗺 نقشه: اسنپ";
 basemapBtn.onclick = () => {
   curBasemap = curBasemap === "snapp" ? "osm" : "snapp";
@@ -150,7 +157,8 @@ basemapBtn.onclick = () => {
   basemapBtn.textContent = curBasemap === "snapp" ? "🗺 نقشه: اسنپ" : "🗺 نقشه: OSM";
 };
 const btnContainer = document.createElement("div");
-btnContainer.style.cssText = "position:absolute;top:10px;right:10px;z-index:4";
+btnContainer.className = "basemap-switch-wrap";
+btnContainer.style.cssText = "position:absolute;top:calc(12px + env(safe-area-inset-top));inset-inline-end:12px;z-index:4";
 btnContainer.appendChild(basemapBtn);
 document.getElementById("map").appendChild(btnContainer);
 
@@ -179,7 +187,15 @@ function distM(a, b){
 function shapeCoords(r, dir){ return (r.shape?.[dir === "inbound" ? "I" : "O"] || []); } // [lng,lat,code]
 
 function fitBbox(bbox){
-  map.fitBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]], {padding: 60, duration: 600});
+  const mobile = isMobile();
+  const sheetOpen = document.body.classList.contains("sheet-open");
+  const bottomPad = mobile ? (sheetOpen ? Math.round(window.innerHeight * 0.45) : 120) : 60;
+  const topPad = mobile ? 80 : 60;
+  map.fitBounds([[bbox[0], bbox[1]], [bbox[2], bbox[3]]], {
+    padding: {top: topPad, right: 40, bottom: bottomPad, left: 40},
+    duration: 600,
+    maxZoom: 15,
+  });
 }
 function bboxOf(coords){ // coords: [[lng,lat],...]
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
@@ -231,9 +247,9 @@ function init(){
     document.querySelectorAll(".tab").forEach(x => x.classList.toggle("active", x === t));
     document.getElementById("tab-lines").style.display = t.dataset.tab === "lines" ? "" : "none";
     document.getElementById("tab-route").style.display = t.dataset.tab === "route" ? "" : "none";
-    if (innerWidth <= 860) document.body.classList.add("sheet-open");
+    if (isMobile()) setSheetOpen(true);
   });
-  if (innerWidth <= 860) document.body.classList.remove("sheet-open");
+  if (isMobile()) setSheetOpen(false);
 
   document.getElementById("search").oninput = e => {
     const q = e.target.value.trim();
@@ -244,7 +260,11 @@ function init(){
     const f = document.getElementById("from"), t = document.getElementById("to");
     [f.value, t.value] = [t.value, f.value]; [f.dataset.walk, t.dataset.walk] = [t.dataset.walk, f.dataset.walk];
   };
-  document.getElementById("find").onclick = () => { clearHighlight(); doRoute(); if (innerWidth <= 860) document.body.classList.remove("sheet-open"); };
+  document.getElementById("find").onclick = () => {
+    clearHighlight();
+    doRoute();
+    if (isMobile()) setSheetOpen(true);
+  };
   [document.getElementById("from"), document.getElementById("to")].forEach(i =>
     i.addEventListener("keydown", e => { if (e.key === "Enter") doRoute(); }));
 
@@ -265,7 +285,11 @@ function redrawBase(){
     }
   }
   map.getSource("base-routes").setData(fc(feats));
-  map.fitBounds(bboxOf(feats.flatMap(f => f.geometry.coordinates)), {padding: 30, duration: 0});
+  const mobile = isMobile();
+  map.fitBounds(bboxOf(feats.flatMap(f => f.geometry.coordinates)), {
+    padding: mobile ? {top: 70, right: 24, bottom: 110, left: 24} : 30,
+    duration: 0,
+  });
 }
 
 function redrawHighlight(code){
@@ -295,7 +319,7 @@ function redrawHighlight(code){
      کرایه: ${fmtFare(r.fare.base)} · رفت: ${(r.inbound?.stops || []).length} ایستگاه · برگشت: ${(r.outbound?.stops || []).length} ایستگاه` +
     (r.inbound?.firstBus ? `<br>سرویس: ${r.inbound.firstBus} تا ${r.inbound.lastBus}` : "") +
     (r.note ? `<br><span style="color:var(--warn)">⚠ ${r.note}</span>` : "");
-  if (innerWidth <= 860) document.body.classList.remove("sheet-open");
+  if (isMobile()) setSheetOpen(false);
 }
 
 function nearestStop(ll){
@@ -491,7 +515,27 @@ function focusRoute(code){
   redrawHighlight(code);
 }
 
-document.getElementById("menu-btn").onclick = () => document.body.classList.add("sheet-open");
+function isMobile(){ return window.innerWidth <= 860; }
+function setSheetOpen(open){
+  document.body.classList.toggle("sheet-open", open);
+  const btn = document.getElementById("menu-btn");
+  if (btn) btn.setAttribute("aria-expanded", String(open));
+  const label = document.getElementById("sheet-grip-label");
+  if (label) label.textContent = open ? "🚌 اتوبوس اراک — بستن پنل" : "🚌 اتوبوس اراک — باز کردن منو";
+}
+function toggleSheet(){ setSheetOpen(!document.body.classList.contains("sheet-open")); }
+
+document.getElementById("menu-btn").onclick = () => setSheetOpen(true);
+document.getElementById("sheet-grip").onclick = (e) => {
+  if (e.target.closest("#sheet-close")) { setSheetOpen(false); return; }
+  toggleSheet();
+};
+document.getElementById("sheet-grip").onkeydown = (e) => {
+  if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleSheet(); }
+};
+document.getElementById("sheet-close").onclick = (e) => { e.stopPropagation(); setSheetOpen(false); };
+document.getElementById("sheet-backdrop").onclick = () => setSheetOpen(false);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") setSheetOpen(false); });
 
 // debug/testing handle
 window.__arak = {get map(){ return map; }, get DATA(){ return DATA; }};
