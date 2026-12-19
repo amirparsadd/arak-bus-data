@@ -188,7 +188,7 @@ function bboxOf(coords){ // coords: [[lng,lat],...]
 }
 
 /* ---------------- data boot ---------------- */
-fetch("/data/arak-bus-data.json")
+fetch("data/arak-bus-data.json")
   .then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
   .then(d => { DATA = d; init(); })
   .catch(e => {
