@@ -72,3 +72,7 @@ Issues and PRs are welcome, or ping [@amirparsab90](https://t.me/amirparsab90) o
 ## License
 
 Database & data: [ODbL](LICENSE.md) (same as tehran-metro-data). Website code: MIT.
+
+## Inspired by tehran-metro-data
+
+This project wouldn't exist without [mostafa-kheibary/tehran-metro-data](https://github.com/mostafa-kheibary/tehran-metro-data) — the Tehran metro station dataset that first packaged an Iranian transit network as a single, graph-shaped, human-readable JSON file. The `stations`/`routes` layout here, stop codes as keys with `relations` to neighbors, and the ODbL licensing choice all follow its lead — applied to a different city and a different mode: buses in Arak instead of metros in Tehran.
